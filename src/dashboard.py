@@ -57,7 +57,9 @@ def _build_combined_vote_summary(votes_df: pd.DataFrame, legacy_df: pd.DataFrame
 
     if not frames:
         return pd.DataFrame(columns=["date", "phase", "vote", "count"])
-    return pd.concat(frames, ignore_index=True)
+    combined = pd.concat(frames, ignore_index=True)
+    combined["date"] = pd.to_datetime(combined["date"]).dt.date
+    return combined
 
 
 # ---------------------------------------------------------------------------
@@ -130,40 +132,53 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
         st.markdown("---")
         st.subheader("📅 Verlauf über Zeit")
 
-        # Datum-Filter
+        # Datum-Filter (Von / Bis)
         min_d = combined_df["date"].min()
         max_d = combined_df["date"].max()
-        if min_d != max_d:
-            date_range = st.date_input(
-                "Zeitraum filtern",
-                [min_d, max_d],
-                key="gesamt_date_filter",
+        col_from, col_to = st.columns(2)
+        with col_from:
+            start_d = st.date_input(
+                "Von",
+                value=min_d,
+                key="gesamt_date_from",
             )
-            if len(date_range) == 2:
-                filtered = combined_df[(combined_df["date"] >= date_range[0]) & (combined_df["date"] <= date_range[1])]
-            else:
-                filtered = combined_df
+        with col_to:
+            end_d = st.date_input(
+                "Bis",
+                value=max_d,
+                key="gesamt_date_to",
+            )
+
+        if start_d > end_d:
+            st.warning("⚠️ Startdatum liegt nach dem Enddatum.")
+            filtered = pd.DataFrame()
         else:
-            filtered = combined_df
+            filtered = combined_df[(combined_df["date"] >= start_d) & (combined_df["date"] <= end_d)]
 
         if not filtered.empty:
             daily = filtered.groupby(["date", "vote"], as_index=False)["count"].sum()
+            daily = daily.sort_values("date")
             day_totals = daily.groupby("date")["count"].transform("sum")
             daily["pct"] = ((daily["count"] / day_totals) * 100).round(1)
+            daily["pct_label"] = daily["pct"].map(lambda v: f"{v}%")
+            daily["date_label"] = pd.to_datetime(daily["date"]).dt.strftime("%d.%m.%Y")
+            ordered_dates = list(dict.fromkeys(daily["date_label"]))
             fig_line = px.bar(
                 daily,
-                x="date",
+                x="date_label",
                 y="pct",
                 color="vote",
-                text=daily["pct"].map(lambda v: f"{v}%"),
+                text="pct_label",
+                category_orders={"date_label": ordered_dates, "vote": ["Gut", "Mittel", "Schlecht"]},
                 color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
                 barmode="stack",
-                labels={"date": "Datum", "pct": "Anteil (%)", "vote": "Stimmung"},
+                labels={"date_label": "Datum", "pct": "Anteil (%)", "vote": "Stimmung"},
             )
             fig_line.update_traces(hovertemplate="Datum: %{x}<br>%{fullData.name}: %{y:.1f}%<extra></extra>")
             fig_line.update_layout(
                 margin=dict(t=10, b=10),
                 height=300,
+                xaxis=dict(type="category"),
                 yaxis=dict(range=[0, 100], ticksuffix="%"),
             )
             st.plotly_chart(fig_line, width="stretch")
@@ -179,12 +194,13 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
         if not phase_counts.empty:
             phase_totals = phase_counts.groupby("phase")["count"].transform("sum")
             phase_counts["pct"] = ((phase_counts["count"] / phase_totals) * 100).round(1)
+            phase_counts["pct_label"] = phase_counts["pct"].map(lambda v: f"{v}%")
             fig_phase = px.bar(
                 phase_counts,
                 x="phase",
                 y="pct",
                 color="vote",
-                text=phase_counts["pct"].map(lambda v: f"{v}%"),
+                text="pct_label",
                 color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
                 barmode="group",
                 labels={"phase": "Phase", "pct": "Anteil (%)", "vote": "Stimmung"},
@@ -255,13 +271,14 @@ def _draw_klassenansicht(votes_df, sessions_df):
         class_summary = filtered.groupby(["class_name", "vote"]).size().reset_index(name="count")
         class_totals = class_summary.groupby("class_name")["count"].transform("sum")
         class_summary["pct"] = ((class_summary["count"] / class_totals) * 100).round(1)
+        class_summary["pct_label"] = class_summary["pct"].map(lambda v: f"{v}%")
 
         fig_class = px.bar(
             class_summary,
             x="class_name",
             y="pct",
             color="vote",
-            text=class_summary["pct"].map(lambda v: f"{v}%"),
+            text="pct_label",
             color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
             barmode="group",
             labels={"class_name": "Klasse", "pct": "Anteil (%)", "vote": "Stimmung"},
