@@ -92,11 +92,12 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
     # ── KPIs ──────────────────────────────────────────────────────────────────
     st.markdown("### 📈 Kennzahlen")
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-    kpi1.metric("Gesamt Stimmen", total_votes)
 
-    pct_gut = round((gut_total / total_votes) * 100, 1) if total_votes > 0 else 0
-    pct_schlecht = round((schlecht_total / total_votes) * 100, 1) if total_votes > 0 else 0
-    kpi2.metric("Anteil 'Gut' 😃", f"{pct_gut}%")
+    pct_gut = round((gut_total / total_votes) * 100, 1) if total_votes > 0 else 0.0
+    pct_mittel = round((mittel_total / total_votes) * 100, 1) if total_votes > 0 else 0.0
+    pct_schlecht = round((schlecht_total / total_votes) * 100, 1) if total_votes > 0 else 0.0
+    kpi1.metric("Anteil 'Gut' 😃", f"{pct_gut}%")
+    kpi2.metric("Anteil 'Mittel' 😐", f"{pct_mittel}%")
     kpi3.metric("Anteil 'Schlecht' ☹️", f"{pct_schlecht}%")
     kpi4.metric("Sessions gesamt", len(sessions_df) + len(legacy_df) if not legacy_df.empty else len(sessions_df))
 
@@ -112,7 +113,8 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
                     values=[gut_total, mittel_total, schlecht_total],
                     marker=dict(colors=["#2ecc71", "#f39c12", "#e74c3c"]),
                     hole=0.4,
-                    textinfo="label+percent+value",
+                    textinfo="label+percent",
+                    hovertemplate="%{label}: %{percent}<extra></extra>",
                 )
             ]
         )
@@ -146,16 +148,24 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
 
         if not filtered.empty:
             daily = filtered.groupby(["date", "vote"], as_index=False)["count"].sum()
+            day_totals = daily.groupby("date")["count"].transform("sum")
+            daily["pct"] = ((daily["count"] / day_totals) * 100).round(1)
             fig_line = px.bar(
                 daily,
                 x="date",
-                y="count",
+                y="pct",
                 color="vote",
+                text=daily["pct"].map(lambda v: f"{v}%"),
                 color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
                 barmode="stack",
-                labels={"date": "Datum", "count": "Stimmen", "vote": "Stimmung"},
+                labels={"date": "Datum", "pct": "Anteil (%)", "vote": "Stimmung"},
             )
-            fig_line.update_layout(margin=dict(t=10, b=10), height=300)
+            fig_line.update_traces(hovertemplate="Datum: %{x}<br>%{fullData.name}: %{y:.1f}%<extra></extra>")
+            fig_line.update_layout(
+                margin=dict(t=10, b=10),
+                height=300,
+                yaxis=dict(range=[0, 100], ticksuffix="%"),
+            )
             st.plotly_chart(fig_line, use_container_width=True)
         else:
             st.info("Keine Stimmen im gewählten Zeitraum.")
@@ -167,16 +177,24 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
 
         phase_counts = combined_df.groupby(["phase", "vote"], as_index=False)["count"].sum()
         if not phase_counts.empty:
+            phase_totals = phase_counts.groupby("phase")["count"].transform("sum")
+            phase_counts["pct"] = ((phase_counts["count"] / phase_totals) * 100).round(1)
             fig_phase = px.bar(
                 phase_counts,
                 x="phase",
-                y="count",
+                y="pct",
                 color="vote",
+                text=phase_counts["pct"].map(lambda v: f"{v}%"),
                 color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
                 barmode="group",
-                labels={"phase": "Phase", "count": "Stimmen", "vote": "Stimmung"},
+                labels={"phase": "Phase", "pct": "Anteil (%)", "vote": "Stimmung"},
             )
-            fig_phase.update_layout(margin=dict(t=10, b=10), height=300)
+            fig_phase.update_traces(hovertemplate="Phase: %{x}<br>%{fullData.name}: %{y:.1f}%<extra></extra>")
+            fig_phase.update_layout(
+                margin=dict(t=10, b=10),
+                height=300,
+                yaxis=dict(range=[0, 100], ticksuffix="%"),
+            )
             st.plotly_chart(fig_phase, use_container_width=True)
 
 
@@ -235,17 +253,25 @@ def _draw_klassenansicht(votes_df, sessions_df):
         st.subheader("📊 Stimmungsverteilung je Klasse")
 
         class_summary = filtered.groupby(["class_name", "vote"]).size().reset_index(name="count")
+        class_totals = class_summary.groupby("class_name")["count"].transform("sum")
+        class_summary["pct"] = ((class_summary["count"] / class_totals) * 100).round(1)
 
         fig_class = px.bar(
             class_summary,
             x="class_name",
-            y="count",
+            y="pct",
             color="vote",
+            text=class_summary["pct"].map(lambda v: f"{v}%"),
             color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
             barmode="group",
-            labels={"class_name": "Klasse", "count": "Stimmen", "vote": "Stimmung"},
+            labels={"class_name": "Klasse", "pct": "Anteil (%)", "vote": "Stimmung"},
         )
-        fig_class.update_layout(margin=dict(t=10, b=10), height=350)
+        fig_class.update_traces(hovertemplate="Klasse: %{x}<br>%{fullData.name}: %{y:.1f}%<extra></extra>")
+        fig_class.update_layout(
+            margin=dict(t=10, b=10),
+            height=350,
+            yaxis=dict(range=[0, 100], ticksuffix="%"),
+        )
         st.plotly_chart(fig_class, use_container_width=True)
 
         # ── Einzelne Klassen-Karten ────────────────────────────────────────────
@@ -271,8 +297,11 @@ def _draw_klassenansicht(votes_df, sessions_df):
                         " padding:12px 16px; margin-bottom:8px;'>",
                         unsafe_allow_html=True,
                     )
-                    st.markdown(f"**🏷️ {cls}** – {total} Stimmen")
+                    st.markdown(f"**🏷️ {cls}**")
                     if total > 0:
+                        gut_pct = round((gut / total) * 100, 1)
+                        mittel_pct = round((mittel / total) * 100, 1)
+                        schlecht_pct = round((schlecht / total) * 100, 1)
                         fig_mini = go.Figure(
                             data=[
                                 go.Pie(
@@ -281,6 +310,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
                                     marker=dict(colors=["#2ecc71", "#f39c12", "#e74c3c"]),
                                     hole=0.5,
                                     textinfo="percent",
+                                    hovertemplate="%{label}: %{percent}<extra></extra>",
                                     showlegend=False,
                                 )
                             ]
@@ -291,9 +321,9 @@ def _draw_klassenansicht(votes_df, sessions_df):
                         )
                         st.plotly_chart(fig_mini, use_container_width=True)
                         col_g, col_m, col_s = st.columns(3)
-                        col_g.metric("😃", gut)
-                        col_m.metric("😐", mittel)
-                        col_s.metric("☹️", schlecht)
+                        col_g.metric("😃", f"{gut_pct}%")
+                        col_m.metric("😐", f"{mittel_pct}%")
+                        col_s.metric("☹️", f"{schlecht_pct}%")
                     st.markdown("</div>", unsafe_allow_html=True)
 
     # ── Session-Verlauf pro Klasse ─────────────────────────────────────────────
@@ -304,16 +334,25 @@ def _draw_klassenansicht(votes_df, sessions_df):
         sess_mask = sessions_df["class_name"].isin(selected_classes)
         if "phase" in sessions_df.columns:
             sess_mask = sess_mask & sessions_df["phase"].isin(selected_phases)
-        sess_filtered = sessions_df[sess_mask]
+        sess_filtered = sessions_df[sess_mask].copy()
         if not sess_filtered.empty:
+            totals = sess_filtered["total_votes"].where(sess_filtered["total_votes"] > 0)
+            sess_filtered["gut_pct"] = (
+                ((sess_filtered["gut_count"] / totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+            )
+            sess_filtered["mittel_pct"] = (
+                ((sess_filtered["mittel_count"] / totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+            )
+            sess_filtered["schlecht_pct"] = (
+                ((sess_filtered["schlecht_count"] / totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+            )
             display_cols = [
                 "class_name",
                 "phase",
                 "started_at",
-                "gut_count",
-                "mittel_count",
-                "schlecht_count",
-                "total_votes",
+                "gut_pct",
+                "mittel_pct",
+                "schlecht_pct",
             ]
             available = [c for c in display_cols if c in sess_filtered.columns]
             st.dataframe(
@@ -322,10 +361,9 @@ def _draw_klassenansicht(votes_df, sessions_df):
                         "class_name": "Klasse",
                         "phase": "Phase",
                         "started_at": "Gestartet",
-                        "gut_count": "😃 Gut",
-                        "mittel_count": "😐 Mittel",
-                        "schlecht_count": "☹️ Schlecht",
-                        "total_votes": "Gesamt",
+                        "gut_pct": "😃 Gut (%)",
+                        "mittel_pct": "😐 Mittel (%)",
+                        "schlecht_pct": "☹️ Schlecht (%)",
                     }
                 ),
                 use_container_width=True,
@@ -355,10 +393,11 @@ def _draw_legacy_view(legacy_df):
     schlecht_total = int(legacy_df["schlecht_count"].sum())
     total = gut_total + mittel_total + schlecht_total
 
-    kpi1, kpi2, kpi3 = st.columns(3)
-    kpi1.metric("Gesamt Stimmen (alt)", total)
-    kpi2.metric("Sessions (alt)", len(legacy_df))
-    kpi3.metric("Anteil 'Gut'", f"{round(gut_total / total * 100, 1)}%" if total > 0 else "—")
+    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+    kpi1.metric("Anteil 'Gut' 😃", f"{round(gut_total / total * 100, 1)}%" if total > 0 else "0.0%")
+    kpi2.metric("Anteil 'Mittel' 😐", f"{round(mittel_total / total * 100, 1)}%" if total > 0 else "0.0%")
+    kpi3.metric("Anteil 'Schlecht' ☹️", f"{round(schlecht_total / total * 100, 1)}%" if total > 0 else "0.0%")
+    kpi4.metric("Sessions (alt)", len(legacy_df))
 
     if total > 0:
         col_pie, _ = st.columns([2, 1])
@@ -370,6 +409,8 @@ def _draw_legacy_view(legacy_df):
                         values=[gut_total, mittel_total, schlecht_total],
                         marker=dict(colors=["#2ecc71", "#f39c12", "#e74c3c"]),
                         hole=0.4,
+                        textinfo="label+percent",
+                        hovertemplate="%{label}: %{percent}<extra></extra>",
                     )
                 ]
             )
@@ -379,15 +420,27 @@ def _draw_legacy_view(legacy_df):
     st.markdown("---")
 
     with st.expander("📋 Rohdaten (alte Session-Logs)"):
+        legacy_display = legacy_df.copy()
+        raw_totals = legacy_display["gut_count"] + legacy_display["mittel_count"] + legacy_display["schlecht_count"]
+        row_totals = raw_totals.where(raw_totals > 0)
+        legacy_display["gut_pct"] = (
+            ((legacy_display["gut_count"] / row_totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+        )
+        legacy_display["mittel_pct"] = (
+            ((legacy_display["mittel_count"] / row_totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+        )
+        legacy_display["schlecht_pct"] = (
+            ((legacy_display["schlecht_count"] / row_totals) * 100).fillna(0.0).round(1).map(lambda v: f"{v}%")
+        )
         st.dataframe(
-            legacy_df[["id", "timestamp", "phase", "gut_count", "mittel_count", "schlecht_count"]].rename(
+            legacy_display[["id", "timestamp", "phase", "gut_pct", "mittel_pct", "schlecht_pct"]].rename(
                 columns={
                     "id": "ID",
                     "timestamp": "Zeitpunkt",
                     "phase": "Phase",
-                    "gut_count": "😃 Gut",
-                    "mittel_count": "😐 Mittel",
-                    "schlecht_count": "☹️ Schlecht",
+                    "gut_pct": "😃 Gut (%)",
+                    "mittel_pct": "😐 Mittel (%)",
+                    "schlecht_pct": "☹️ Schlecht (%)",
                 }
             ),
             use_container_width=True,
