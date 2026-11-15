@@ -228,17 +228,20 @@ def _draw_klassenansicht(votes_df, sessions_df):
 
     class_set = set()
     phase_set = set()
+    dates = []
     for df in (votes_df, sessions_df):
         if not df.empty:
             if "class_name" in df.columns:
                 class_set.update(df["class_name"].dropna().unique())
             if "phase" in df.columns:
                 phase_set.update(df["phase"].dropna().unique())
+            if "date" in df.columns:
+                dates.extend(pd.to_datetime(df["date"]).dt.date.dropna().tolist())
 
-    available_classes = sorted(class_set)
+    available_classes = sorted(class_set, key=str.casefold)
     available_phases = sorted(phase_set)
 
-    # Filter
+    # Filter: Klasse & Phase
     col_f1, col_f2 = st.columns(2)
     with col_f1:
         selected_classes = st.multiselect(
@@ -255,14 +258,41 @@ def _draw_klassenansicht(votes_df, sessions_df):
             key="phase_filter",
         )
 
-    if not votes_df.empty:
+    # Datum-Filter (Von / Bis)
+    start_d = end_d = None
+    if dates:
+        min_d = min(dates)
+        max_d = max(dates)
+        col_d1, col_d2 = st.columns(2)
+        with col_d1:
+            start_d = st.date_input(
+                "Von",
+                value=min_d,
+                key="klassen_date_from",
+            )
+        with col_d2:
+            end_d = st.date_input(
+                "Bis",
+                value=max_d,
+                key="klassen_date_to",
+            )
+
+    date_invalid = start_d is not None and end_d is not None and start_d > end_d
+    if date_invalid:
+        st.warning("⚠️ Startdatum liegt nach dem Enddatum.")
+        filtered = pd.DataFrame()
+    elif not votes_df.empty:
+        votes_dates = pd.to_datetime(votes_df["date"]).dt.date
         mask = votes_df["class_name"].isin(selected_classes) & votes_df["phase"].isin(selected_phases)
+        if start_d is not None and end_d is not None:
+            mask = mask & (votes_dates >= start_d) & (votes_dates <= end_d)
         filtered = votes_df[mask]
     else:
         filtered = pd.DataFrame()
 
     if filtered.empty:
-        st.info("Keine abgegebenen Stimmen für die gewählten Filter.")
+        if not date_invalid:
+            st.info("Keine abgegebenen Stimmen für die gewählten Filter.")
     else:
         # ── Vergleichsdiagramm: alle Klassen nebeneinander ────────────────────
         st.markdown("---")
@@ -272,6 +302,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
         class_totals = class_summary.groupby("class_name")["count"].transform("sum")
         class_summary["pct"] = ((class_summary["count"] / class_totals) * 100).round(1)
         class_summary["pct_label"] = class_summary["pct"].map(lambda v: f"{v}%")
+        ordered_classes = sorted(class_summary["class_name"].dropna().unique(), key=str.casefold)
 
         fig_class = px.bar(
             class_summary,
@@ -279,6 +310,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
             y="pct",
             color="vote",
             text="pct_label",
+            category_orders={"class_name": ordered_classes, "vote": ["Gut", "Mittel", "Schlecht"]},
             color_discrete_map={"Gut": "#2ecc71", "Mittel": "#f39c12", "Schlecht": "#e74c3c"},
             barmode="group",
             labels={"class_name": "Klasse", "pct": "Anteil (%)", "vote": "Stimmung"},
@@ -287,6 +319,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
         fig_class.update_layout(
             margin=dict(t=10, b=10),
             height=350,
+            xaxis=dict(type="category"),
             yaxis=dict(range=[0, 100], ticksuffix="%"),
         )
         st.plotly_chart(fig_class, width="stretch")
@@ -351,6 +384,9 @@ def _draw_klassenansicht(votes_df, sessions_df):
         sess_mask = sessions_df["class_name"].isin(selected_classes)
         if "phase" in sessions_df.columns:
             sess_mask = sess_mask & sessions_df["phase"].isin(selected_phases)
+        if start_d is not None and end_d is not None and "date" in sessions_df.columns:
+            sess_dates = pd.to_datetime(sessions_df["date"]).dt.date
+            sess_mask = sess_mask & (sess_dates >= start_d) & (sess_dates <= end_d)
         sess_filtered = sessions_df[sess_mask].copy()
         if not sess_filtered.empty:
             totals = sess_filtered["total_votes"].where(sess_filtered["total_votes"] > 0)
