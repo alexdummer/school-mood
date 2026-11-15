@@ -278,8 +278,8 @@ def _draw_klassenansicht(votes_df, sessions_df):
         st.markdown("---")
         st.subheader("🔍 Details pro Klasse")
 
-        # In Spalten zu je 2 aufteilen
-        classes_to_show = filtered["class_name"].unique()
+        # In Spalten zu je 2 aufteilen (alphabetisch sortiert)
+        classes_to_show = sorted(filtered["class_name"].dropna().unique(), key=str.casefold)
         cols_per_row = 2
 
         for i in range(0, len(classes_to_show), cols_per_row):
