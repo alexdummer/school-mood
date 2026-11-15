@@ -404,7 +404,7 @@ def _show_live_view():
                             ]
                         )
                         fig.update_layout(margin=dict(t=5, b=5, l=5, r=5), height=250)
-                        st.plotly_chart(fig, use_container_width=True)
+                        st.plotly_chart(fig, width="stretch")
 
                     c1, c2, c3 = st.columns(3)
                     c1.metric("😃 Gut", gut)

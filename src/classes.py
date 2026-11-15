@@ -25,7 +25,7 @@ def show_class_manager():
                     label_visibility="collapsed",
                 )
             with col_btn:
-                submitted = st.form_submit_button("✅ Anlegen", use_container_width=True, type="primary")
+                submitted = st.form_submit_button("✅ Anlegen", width="stretch", type="primary")
 
             if submitted:
                 if not new_name.strip():
@@ -92,7 +92,7 @@ def show_class_manager():
                 if st.button(
                     "▶️ Kiosk starten",
                     key=f"start_{cls['id']}",
-                    use_container_width=True,
+                    width="stretch",
                     type="primary",
                 ):
                     session_id = db.open_session(
@@ -108,7 +108,7 @@ def show_class_manager():
                 if st.button(
                     "🗑️ Löschen",
                     key=f"del_{cls['id']}",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     db.delete_class(cls["id"])
                     st.success(f"Klasse '{cls['name']}' wurde gelöscht.")
@@ -118,7 +118,7 @@ def show_class_manager():
                 if st.button(
                     "📲 Session übernehmen",
                     key=f"takeover_{cls['id']}",
-                    use_container_width=True,
+                    width="stretch",
                     type="primary",
                 ):
                     st.session_state.kiosk_active = True
@@ -130,7 +130,7 @@ def show_class_manager():
                 if st.button(
                     "⏹️ Session beenden",
                     key=f"stop_{cls['id']}",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     db.close_session(active_session["id"])
                     st.success(f"Session für '{cls['name']}' wurde beendet.")

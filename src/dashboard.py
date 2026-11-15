@@ -119,7 +119,7 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
             ]
         )
         fig.update_layout(margin=dict(t=10, b=10), height=350)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     else:
         st.info("Noch keine abgegebenen Stimmen vorhanden.")
 
@@ -166,7 +166,7 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
                 height=300,
                 yaxis=dict(range=[0, 100], ticksuffix="%"),
             )
-            st.plotly_chart(fig_line, use_container_width=True)
+            st.plotly_chart(fig_line, width="stretch")
         else:
             st.info("Keine Stimmen im gewählten Zeitraum.")
 
@@ -195,7 +195,7 @@ def _draw_gesamtansicht(votes_df, legacy_df, sessions_df):
                 height=300,
                 yaxis=dict(range=[0, 100], ticksuffix="%"),
             )
-            st.plotly_chart(fig_phase, use_container_width=True)
+            st.plotly_chart(fig_phase, width="stretch")
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +272,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
             height=350,
             yaxis=dict(range=[0, 100], ticksuffix="%"),
         )
-        st.plotly_chart(fig_class, use_container_width=True)
+        st.plotly_chart(fig_class, width="stretch")
 
         # ── Einzelne Klassen-Karten ────────────────────────────────────────────
         st.markdown("---")
@@ -319,7 +319,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
                             margin=dict(t=5, b=5, l=5, r=5),
                             height=200,
                         )
-                        st.plotly_chart(fig_mini, use_container_width=True)
+                        st.plotly_chart(fig_mini, width="stretch")
                         col_g, col_m, col_s = st.columns(3)
                         col_g.metric("😃", f"{gut_pct}%")
                         col_m.metric("😐", f"{mittel_pct}%")
@@ -366,7 +366,7 @@ def _draw_klassenansicht(votes_df, sessions_df):
                         "schlecht_pct": "☹️ Schlecht (%)",
                     }
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -415,7 +415,7 @@ def _draw_legacy_view(legacy_df):
                 ]
             )
             fig.update_layout(margin=dict(t=10, b=10), height=300)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
     st.markdown("---")
 
@@ -443,6 +443,6 @@ def _draw_legacy_view(legacy_df):
                     "schlecht_pct": "☹️ Schlecht (%)",
                 }
             ),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )

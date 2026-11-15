@@ -266,21 +266,21 @@ def show_kiosk_active(session_id: int, phase: str, class_name: str):
             st.warning("⚠️ Wirklich alle Stimmen dieser Session löschen?")
             col_yes, col_no = st.columns(2)
             with col_yes:
-                if st.button("🗑️ Ja, verwerfen", type="primary", use_container_width=True):
+                if st.button("🗑️ Ja, verwerfen", type="primary", width="stretch"):
                     db.discard_session(session_id)
                     _reset_kiosk_state()
                     st.rerun()
             with col_no:
-                if st.button("Abbrechen", use_container_width=True):
+                if st.button("Abbrechen", width="stretch"):
                     st.session_state.confirm_discard = False
                     st.rerun()
         else:
-            if st.button("✅ Session beenden & speichern", type="primary", use_container_width=True):
+            if st.button("✅ Session beenden & speichern", type="primary", width="stretch"):
                 db.close_session(session_id)
                 _reset_kiosk_state()
                 st.rerun()
 
-            if st.button("🗑️ Session verwerfen (alle Stimmen löschen)", use_container_width=True):
+            if st.button("🗑️ Session verwerfen (alle Stimmen löschen)", width="stretch"):
                 st.session_state.confirm_discard = True
                 st.rerun()
 
