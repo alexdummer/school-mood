@@ -3,14 +3,23 @@ Cloud-Version von SchoolMood (Streamlit Community Cloud / PostgreSQL).
 Entspricht funktional app.py, nutzt aber st.connection("postgresql") statt SQLite.
 """
 
+import importlib
+from pathlib import Path
+import sys
 import streamlit as st
 import pandas as pd
 from datetime import datetime
 from sqlalchemy import text
-from src.auth import check_password
-from src.kiosk import show_kiosk_active
-from src.dashboard import draw_dashboard
-from src.classes import show_class_manager
+
+_ROOT_DIR = str(Path(__file__).resolve().parent)
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+importlib.import_module("src")
+
+from src.auth import check_password  # noqa: E402
+from src.kiosk import show_kiosk_active  # noqa: E402
+from src.dashboard import draw_dashboard  # noqa: E402
+from src.classes import show_class_manager  # noqa: E402
 
 st.set_page_config(page_title="SchoolMood Cloud", page_icon="🏫", layout="centered")
 
