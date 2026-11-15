@@ -270,41 +270,44 @@ def cast_vote(session_id: int, vote: str):
 
 def get_new_votes_df() -> pd.DataFrame:
     """Gibt alle Einzelstimmen (neues System) mit Session- und Klasseninfo zurück."""
+    school_id = st.session_state.get("school_id", "default_school")
     conn = sqlite3.connect(get_db_file())
     try:
         df = pd.read_sql_query(
             """
             SELECT v.id, v.vote, v.voted_at,
                    s.phase, s.started_at AS session_start,
-                   cl.name AS class_name, cl.id AS class_id,
+                   COALESCE(cl.name, 'Gelöschte Klasse') AS class_name,
+                   cl.id AS class_id,
                    s.id AS session_id
             FROM votes v
             JOIN sessions s ON v.session_id = s.id
-            JOIN classes cl ON s.class_id = cl.id
-            WHERE s.is_discarded = 0
+            LEFT JOIN classes cl ON s.class_id = cl.id
+            WHERE s.is_discarded = 0 AND s.school_id = ?
             ORDER BY v.voted_at DESC
             """,
             conn,
+            params=(school_id,),
         )
     except Exception:
         df = pd.DataFrame()
     conn.close()
     if not df.empty:
-        df["voted_at"] = pd.to_datetime(df["voted_at"])
+        df["voted_at"] = pd.to_datetime(df["voted_at"], format="mixed")
         df["date"] = df["voted_at"].dt.date
         df["hour"] = df["voted_at"].dt.hour
     return df
 
 
 def get_aggregated_sessions_df() -> pd.DataFrame:
-    """Gibt abgeschlossene Sessions mit aggregierten Stimmzahlen zurück (neues System)."""
+    """Gibt Sessions mit aggregierten Stimmzahlen zurück (neues System)."""
     school_id = st.session_state.get("school_id", "default_school")
     conn = sqlite3.connect(get_db_file())
     try:
         df = pd.read_sql_query(
             """
             SELECT s.id AS session_id, s.phase, s.started_at, s.ended_at,
-                   cl.name AS class_name,
+                   COALESCE(cl.name, 'Gelöschte Klasse') AS class_name,
                    SUM(CASE WHEN v.vote='Gut' THEN 1 ELSE 0 END) AS gut_count,
                    SUM(CASE WHEN v.vote='Mittel' THEN 1 ELSE 0 END) AS mittel_count,
                    SUM(CASE WHEN v.vote='Schlecht' THEN 1 ELSE 0 END) AS schlecht_count,
@@ -312,7 +315,7 @@ def get_aggregated_sessions_df() -> pd.DataFrame:
             FROM sessions s
             LEFT JOIN classes cl ON s.class_id = cl.id
             LEFT JOIN votes v ON v.session_id = s.id
-            WHERE s.school_id=? AND s.is_discarded=0 AND s.ended_at IS NOT NULL
+            WHERE s.school_id=? AND s.is_discarded=0
             GROUP BY s.id
             ORDER BY s.started_at DESC
             """,
@@ -323,7 +326,7 @@ def get_aggregated_sessions_df() -> pd.DataFrame:
         df = pd.DataFrame()
     conn.close()
     if not df.empty:
-        df["started_at"] = pd.to_datetime(df["started_at"])
+        df["started_at"] = pd.to_datetime(df["started_at"], format="mixed")
         df["date"] = df["started_at"].dt.date
     return df
 
@@ -337,7 +340,7 @@ def get_legacy_df() -> pd.DataFrame:
         df = pd.DataFrame()
     conn.close()
     if not df.empty:
-        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        df["timestamp"] = pd.to_datetime(df["timestamp"], format="mixed")
         df["date"] = df["timestamp"].dt.date
         df["class_name"] = "Alte Daten (vor Klassenstruktur)"
     return df

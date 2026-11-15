@@ -77,7 +77,7 @@ def init_db_cloud():
             CREATE TABLE IF NOT EXISTS sessions (
                 id SERIAL PRIMARY KEY,
                 school_id TEXT NOT NULL,
-                class_id INTEGER REFERENCES classes(id),
+                class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
                 phase TEXT NOT NULL,
                 started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 ended_at TIMESTAMP,
@@ -92,7 +92,7 @@ def init_db_cloud():
                 """
             CREATE TABLE IF NOT EXISTS votes (
                 id SERIAL PRIMARY KEY,
-                session_id INTEGER REFERENCES sessions(id),
+                session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
                 vote TEXT NOT NULL,
                 voted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -229,6 +229,7 @@ def _cloud_delete_class(class_id: int):
     if not has_db:
         return
     with conn.session as s:
+        s.execute(text("UPDATE sessions SET class_id = NULL WHERE class_id = :cid"), {"cid": class_id})
         s.execute(text("DELETE FROM classes WHERE id = :cid"), {"cid": class_id})
         s.commit()
 
@@ -242,11 +243,12 @@ def _cloud_get_new_votes_df() -> pd.DataFrame:
             """
             SELECT v.id, v.vote, v.voted_at,
                    s.phase, s.started_at AS session_start,
-                   cl.name AS class_name, cl.id AS class_id,
+                   COALESCE(cl.name, 'Gelöschte Klasse') AS class_name,
+                   cl.id AS class_id,
                    s.id AS session_id
             FROM votes v
             JOIN sessions s ON v.session_id = s.id
-            JOIN classes cl ON s.class_id = cl.id
+            LEFT JOIN classes cl ON s.class_id = cl.id
             WHERE s.is_discarded = 0 AND s.school_id = :school
             ORDER BY v.voted_at DESC
             """,
@@ -256,7 +258,7 @@ def _cloud_get_new_votes_df() -> pd.DataFrame:
     except Exception:
         df = pd.DataFrame()
     if not df.empty:
-        df["voted_at"] = pd.to_datetime(df["voted_at"])
+        df["voted_at"] = pd.to_datetime(df["voted_at"], format="mixed")
         df["date"] = df["voted_at"].dt.date
         df["hour"] = df["voted_at"].dt.hour
     return df
@@ -270,7 +272,7 @@ def _cloud_get_aggregated_sessions_df() -> pd.DataFrame:
         df = conn.query(
             """
             SELECT s.id AS session_id, s.phase, s.started_at, s.ended_at,
-                   cl.name AS class_name,
+                   COALESCE(cl.name, 'Gelöschte Klasse') AS class_name,
                    SUM(CASE WHEN v.vote='Gut' THEN 1 ELSE 0 END) AS gut_count,
                    SUM(CASE WHEN v.vote='Mittel' THEN 1 ELSE 0 END) AS mittel_count,
                    SUM(CASE WHEN v.vote='Schlecht' THEN 1 ELSE 0 END) AS schlecht_count,
@@ -278,7 +280,7 @@ def _cloud_get_aggregated_sessions_df() -> pd.DataFrame:
             FROM sessions s
             LEFT JOIN classes cl ON s.class_id = cl.id
             LEFT JOIN votes v ON v.session_id = s.id
-            WHERE s.school_id = :school AND s.is_discarded = 0 AND s.ended_at IS NOT NULL
+            WHERE s.school_id = :school AND s.is_discarded = 0
             GROUP BY s.id, s.phase, s.started_at, s.ended_at, cl.name
             ORDER BY s.started_at DESC
             """,
@@ -288,7 +290,7 @@ def _cloud_get_aggregated_sessions_df() -> pd.DataFrame:
     except Exception:
         df = pd.DataFrame()
     if not df.empty:
-        df["started_at"] = pd.to_datetime(df["started_at"])
+        df["started_at"] = pd.to_datetime(df["started_at"], format="mixed")
         df["date"] = df["started_at"].dt.date
     return df
 
@@ -306,7 +308,7 @@ def _cloud_get_legacy_df() -> pd.DataFrame:
     except Exception:
         df = pd.DataFrame()
     if not df.empty:
-        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        df["timestamp"] = pd.to_datetime(df["timestamp"], format="mixed")
         df["date"] = df["timestamp"].dt.date
         df["class_name"] = "Alte Daten (vor Klassenstruktur)"
     return df
