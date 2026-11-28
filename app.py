@@ -13,7 +13,6 @@ from src.db import init_db  # noqa: E402
 from src.kiosk import show_kiosk_active  # noqa: E402
 from src.dashboard import draw_dashboard  # noqa: E402
 from src.classes import show_class_manager  # noqa: E402
-from src.license import enforce_license, show_license_sidebar_status  # noqa: E402
 
 
 # --- MAIN APP LOGIC ---
@@ -41,9 +40,6 @@ def main():
         """
     css += "</style>"
     st.markdown(css, unsafe_allow_html=True)
-
-    # 0. Offline-Lizenz- / Testzeitraum-Prüfung
-    license_status = enforce_license()
 
     # 1. Login
     if not check_password():
@@ -81,9 +77,6 @@ def main():
 
     elif app_mode == "📡 Live-Anzeige":
         _show_live_view()
-
-    # Lizenzstatus in Sidebar anzeigen
-    show_license_sidebar_status(license_status)
 
     # Abmelden
     st.sidebar.markdown("---")

@@ -1,10 +1,5 @@
 venv
-.venv
 .streamlit
 .flake8
 *.db
 __pycache__
-license.key
-.schoolmood_state.dat
-dist/
-build_nuitka/
